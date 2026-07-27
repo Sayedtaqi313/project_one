@@ -15,9 +15,9 @@ import { UserModule } from './users/user.module';
 
       username: 'postgres',
 
-      password: '123456',
+      password: 'postgres',
 
-      database: 'nestdb',
+      database: 'mydb',
 
       autoLoadEntities: true,
 
