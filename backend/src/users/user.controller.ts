@@ -8,6 +8,7 @@ export class UserController {
 
   @Post('create-user')
   createUser(@Body() body: Partial<User>) {
+    console.log('body ===============>', body);
     return this.userService.createUser(body);
   }
 

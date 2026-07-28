@@ -27,7 +27,7 @@ export class UserFormComponent implements OnInit {
   onSubmit() {
     if (this.userForm.valid) {
       this.http
-        .post('http://backend:3000/create-user', this.userForm.value)
+        .post('http://54.160.199.205:3000/create-user', this.userForm.value)
         .subscribe({
           next: (response) => {
             console.log('response ================>', response);
@@ -40,7 +40,7 @@ export class UserFormComponent implements OnInit {
   }
 
   getUsers() {
-    this.http.get('http://backend:3000/users').subscribe({
+    this.http.get('http://54.160.199.205:3000/users').subscribe({
       next: (response) => {
         console.log('response =================>', response);
         this.users = response;
