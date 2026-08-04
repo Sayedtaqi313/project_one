@@ -1,71 +1,76 @@
-name: First Deployment
+name: Build and Deploy
 
 on:
   push:
     branches:
       - main
 
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_BACKEND: ${{ github.repository_owner }}/project-one-backend
+  IMAGE_FRONTEND: ${{ github.repository_owner }}/project-one-frontend
+
 jobs:
-  build-backend:
-    name: Build Backend
+  build-and-push:
+
     runs-on: ubuntu-latest
 
-    defaults:
-      run:
-        working-directory: backend
-
     steps:
-      - name: Checkout source code
+
+      - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Login to GHCR
+        uses: docker/login-action@v3
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: backend/package-lock.json
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
-      - name: Build backend
-        run: npm run build
+      ####################################################
+      # Backend
+      ####################################################
 
-  build-frontend:
-    name: Build Frontend
-    runs-on: ubuntu-latest
-
-    defaults:
-      run:
-        working-directory: frontend
-
-    steps:
-      - name: Checkout source code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Build and Push Backend
+        uses: docker/build-push-action@v6
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ env.IMAGE_BACKEND }}:latest
+            ghcr.io/${{ env.IMAGE_BACKEND }}:${{ github.sha }}
 
-      - name: Install dependencies
-        run: npm install
+      ####################################################
+      # Frontend
+      ####################################################
 
-      - name: Build frontend
-        run: npm run build
+      - name: Build and Push Frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ env.IMAGE_FRONTEND }}:latest
+            ghcr.io/${{ env.IMAGE_FRONTEND }}:${{ github.sha }}
 
   deploy:
-    name: Deploy to EC2
+
     runs-on: ubuntu-latest
 
-    needs:
-      - build-backend
-      - build-frontend
+    needs: build-and-push
 
     steps:
-      - name: Deploy application
+
+      - name: Deploy to EC2
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.EC2_HOST }}
@@ -73,12 +78,13 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
 
           script: |
-            cd ~/projects/project_one
 
-            git pull origin main
+            docker login ghcr.io \
+              -u ${{ github.actor }} \
+              -p ${{ secrets.GITHUB_TOKEN }}
 
-            docker compose down
+            docker compose pull
 
-            docker compose up --build -d
+            docker compose up -d
 
             docker image prune -f
